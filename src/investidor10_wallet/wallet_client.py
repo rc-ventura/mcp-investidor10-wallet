@@ -78,11 +78,18 @@ class _EarningsMonth(BaseModel):
     categories: dict[str, _Amount] | _EmptyList
 
 
+class _EarningsTotal(BaseModel):
+    sum: _Amount
+
+
 class _EarningsYear(BaseModel):
     total: _Amount
+    # Optional, but checked when present; the default never reaches the output.
+    avg: _Amount = 0.0
     months: list[_EarningsMonth]
 
 
+EARNINGS_TOTAL = TypeAdapter(_EarningsTotal)
 EARNINGS_BARCHART = TypeAdapter(dict[str, _EarningsYear] | _EmptyList)
 
 
@@ -266,6 +273,7 @@ class WalletClient:
         expected_type: type | None = None,
         required_types: dict | None = None,
         validate: Callable[[object], object] | None = None,
+        link_hint: bool = True,
     ) -> dict:
         """GET base_url + path with TTL cache; returns the data envelope.
 
@@ -320,7 +328,11 @@ class WalletClient:
             return self._stale_envelope(hit, shown)
         if status < 200 or status >= 300:
             message = f"Investidor10 API returned HTTP {status} for {shown}"
-            if 400 <= status < 500 and self.base_url == WALLET_PROXY_BASE_URL:
+            if (
+                link_hint
+                and 400 <= status < 500
+                and self.base_url == WALLET_PROXY_BASE_URL
+            ):
                 message += " — check the wallet link with open_wallet_setup"
             raise SourceError(
                 "source_unavailable",
@@ -593,7 +605,7 @@ class WalletClient:
             f"/earnings/total-period/{self.wallet_id}",
             params={"start_date": start_date, "end_date": end_date},
             required_keys=("sum",),
-            required_types={"sum": (int, float)},
+            validate=EARNINGS_TOTAL.validate_python,
         )
         parts = [total]
         for kind, period in (
@@ -605,6 +617,8 @@ class WalletClient:
                     f"/earnings/barchart/{self.wallet_id}/{kind}",
                     params={"period_date": period},
                     validate=EARNINGS_BARCHART.validate_python,
+                    # same wallet as the total: a 4xx here is not a bad link
+                    link_hint=False,
                 )
             )
         _, received, future = parts

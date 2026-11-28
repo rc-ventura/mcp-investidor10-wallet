@@ -18,6 +18,10 @@ minor; correções incrementam o patch.
 
 - A descrição de `get_earnings` tratava `data.sum` como valor recebido, mas com data
   final depois de hoje a fonte soma também pagamentos ainda não feitos.
+- A skill e o comando `resumo-de-dividendos` calculam o recebido e a renda mensal por
+  `data.received`, e não pelo total, que pode incluir pagamentos futuros.
+- `get_earnings` recusa total `NaN` ou infinito (`unexpected_format`), que antes era
+  aceito e guardado em cache.
 
 ## [0.5.0] - 2026-11-25
 

@@ -927,6 +927,9 @@ def _barchart_with(**month):
         json.dumps(_barchart_with(amount=False)),
         json.dumps(_barchart_with(categories=["FIIs"])),
         json.dumps(_barchart_with(categories={"FIIs": "1.0"})),
+        '{"2026": {"total": 1, "avg": NaN, "months": []}}',
+        '{"2026": {"total": 1, "avg": "1,04", "months": []}}',
+        '{"2026": {"total": 1, "avg": null, "months": []}}',
     ],
 )
 @pytest.mark.parametrize("broken", [EARNINGS_RECEIVED, EARNINGS_FUTURE])
@@ -973,3 +976,55 @@ async def test_earnings_envelope_reports_the_oldest_part(monkeypatch):
     again = await client.get_earnings("2026-01-01", "2026-12-31")
     assert first["fetched_at"] == "2026-11-26T11:00:00-03:00"
     assert again == {**first, "cached": True}
+
+
+@respx.mock
+async def test_earnings_accepts_a_barchart_year_without_avg():
+    body = _barchart_with()
+    respx.get(EARNINGS_TOTAL).respond(json={"sum": 1})
+    respx.get(EARNINGS_RECEIVED).respond(json=body)
+    respx.get(EARNINGS_FUTURE).respond(json=[])
+    envelope = await make_client().get_earnings("2026-01-01", "2026-12-31")
+    assert envelope["data"]["received"] == body
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity", '"1.0"', "true"])
+@respx.mock
+async def test_earnings_rejects_a_non_finite_total_before_caching(value):
+    route = respx.get(EARNINGS_TOTAL).respond(content=f'{{"sum": {value}}}'.encode())
+    client = make_client()
+    for _ in range(2):
+        with pytest.raises(SourceError) as excinfo:
+            await client.get_earnings("2026-01-01", "2026-12-31")
+        assert excinfo.value.code == "unexpected_format"
+        assert "1234567" not in excinfo.value.message
+    assert route.call_count == 2
+
+
+def _proxy_earnings_route(kind):
+    path = "total-period/1234567" if kind == "total" else f"barchart/1234567/{kind}"
+    return respx.get(f"{PROXY}/earnings/{path}")
+
+
+@pytest.mark.parametrize("status", [404, 429])
+@pytest.mark.parametrize("broken", ["received", "future"])
+@respx.mock
+async def test_barchart_4xx_does_not_blame_the_wallet_link(broken, status):
+    _proxy_earnings_route("total").respond(json={"sum": 1})
+    _proxy_earnings_route("future" if broken == "received" else "received").respond(
+        json=[]
+    )
+    _proxy_earnings_route(broken).respond(status_code=status)
+    with pytest.raises(SourceError) as excinfo:
+        await _proxy_client().get_earnings("2026-01-01", "2026-12-31")
+    assert excinfo.value.code == "source_unavailable"
+    assert excinfo.value.status_code == status
+    assert "open_wallet_setup" not in excinfo.value.message
+
+
+@respx.mock
+async def test_total_4xx_still_points_to_the_wallet_link():
+    _proxy_earnings_route("total").respond(status_code=404)
+    with pytest.raises(SourceError) as excinfo:
+        await _proxy_client().get_earnings("2026-01-01", "2026-12-31")
+    assert "open_wallet_setup" in excinfo.value.message

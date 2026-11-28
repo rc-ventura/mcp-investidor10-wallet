@@ -52,6 +52,8 @@ SERVED_RULES = {
         "data.future",
         "never call it received money",
         "not yet paid",
+        "may date from different moments",
+        "both data.received and data.future",
         "fetched_at",
     ),
     "get_patrimony_history": ("fetched_at",),

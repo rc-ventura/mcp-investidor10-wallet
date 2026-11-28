@@ -84,7 +84,9 @@ de contrato garante isso. Ver a learning lesson
 
 ## Emenda 2026-11-28 — `get_earnings` compõe três respostas da fonte (issue #51)
 
-Decisão do mantenedor em 28/11/2026, na revisão da PR #62.
+Decisão do mantenedor em 28/11/2026, na revisão da PR #62. Os itens 3 e 4 e as
+consequências incluem os ajustes pedidos pelo mantenedor no mesmo dia, depois de
+um `/code-review` da PR.
 
 ### Problema
 
@@ -172,12 +174,15 @@ tem contrato publicado):
    regra de cache de sempre para cada consulta: em HTTP 5xx ou erro de
    transporte, uma entrada vencida de até 24h ainda é servida. A tool só falha se
    a parte afetada não tiver cache aproveitável. 3xx, 401 e 403 seguem como
-   `access_denied`.
-4. **Validação antes do cache**: os dois endpoints novos usam um `TypeAdapter` do
-   pydantic. Cada ano precisa de `total` e `months`; cada mês, de `month`,
-   `amount` e `categories`. Números são estritos e finitos (`bool` e texto são
-   recusados); `[]` é aceito para vazio; campos extras passam. Formato diferente
-   vira `unexpected_format`. O total mantém a validação manual.
+   `access_denied`. Outro 4xx num `barchart` não manda conferir o link com
+   `open_wallet_setup`: ele usa a mesma carteira do total.
+4. **Validação antes do cache**: as três respostas usam um `TypeAdapter` do
+   pydantic. O total precisa de `sum`; cada ano, de `total` e `months`; cada mês,
+   de `month`, `amount` e `categories`. `avg` é opcional, mas validado quando vem.
+   Esses números são estritos e finitos (`bool` e texto são recusados); `[]` é
+   aceito para vazio; campos extras passam sem validação. Formato diferente vira
+   `unexpected_format`. A validação manual anterior do total aceitava `NaN` e
+   infinito.
 5. **Envelope**: cada consulta tem a própria entrada de cache (TTL padrão de
    600s). `cached` é verdadeiro se alguma parte veio do cache, e `fetched_at` é o
    da parte mais antiga.
@@ -208,8 +213,14 @@ consultar a fonte.
 - **As partes não são um retrato único**: com caches de idades diferentes,
   `sum` pode, por até um TTL (ou mais, em indisponibilidade), não bater com
   `received` + `future`. `fetched_at` informa só a parte mais antiga.
+- **Um pagamento pode aparecer duas vezes**: a entrada de cache de `future` é a
+  mesma para qualquer janela. Se ela for anterior a um pagamento e `received` for
+  consultado depois dele, o valor sai nos dois (reproduzido com fonte simulada).
+  A descrição da tool e a skill mandam avisar antes de somar as partes. Isso reduz
+  o risco de leitura errada, mas **não impede a duplicação nos dados**; impedir
+  pediria outra regra de cache ou a idade de cada parte na resposta.
 - O ADR-0016 não muda: ele obriga a validação em tools novas. Usar a mesma
-  abordagem em endpoints novos de uma tool existente foi escolha desta PR. É o
+  abordagem nos três endpoints de uma tool existente foi escolha desta PR. É o
   primeiro import direto de `pydantic` em `src/`, ainda como dependência indireta
   do FastMCP (item 5 do ADR-0016; ver DT-009).
 

@@ -339,8 +339,11 @@ async def get_earnings(
     Presentation rules: when end_date is after today, data.sum also counts
     scheduled payments, so never call it received money — use the data.received
     totals for that. Keep data.future apart and label it as not yet paid;
-    payments announced without a payment date may be missing from it. There are
-    no per-asset earnings here. A period without earnings is not an error —
+    payments announced without a payment date may be missing from it.
+    When `cached` is true, the three parts may date from different moments: one
+    payment can then show up in both data.received and data.future, and data.sum
+    may not match them — say so before adding received and future together.
+    There are no per-asset earnings here. A period without earnings is not an error —
     state it plainly. Always mention `cached`/`fetched_at`.
 
     Args:
