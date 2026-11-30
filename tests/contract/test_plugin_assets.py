@@ -210,3 +210,17 @@ def test_dividends_skill_and_its_mirror_handle_privacy_mode():
         assert "privacy_mode_unavailable" in content
         assert "get_wallet_positions" in content
         assert "não estime" in content
+
+
+def test_dividends_skill_and_its_mirror_never_count_unpaid_money_as_income():
+    skill = (PLUGIN / "skills" / "resumo-de-dividendos" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    command = (PLUGIN / "commands" / "resumo-de-dividendos.toml").read_text(
+        encoding="utf-8"
+    )
+    for content in (skill.replace("`", ""), command):
+        step = next(line for line in content.splitlines() if line.startswith("4. "))
+        assert "data.received" in step
+        assert "nunca chame data.sum de recebido" in step
+        assert "o mesmo pagamento pode aparecer" in content

@@ -6,6 +6,23 @@ e o projeto adota [versionamento semântico](https://semver.org/lang/pt-BR/).
 Enquanto a versão for 0.x: mudanças de comportamento (features) incrementam o
 minor; correções incrementam o patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- **`get_earnings` traz os proventos recebidos e os futuros** (issue #51): além de
+  `data.sum`, a resposta tem `data.received` e `data.future`, por ano e mês e
+  separados por classe de ativo. `future` não depende da janela pedida.
+
+### Corrigido
+
+- A descrição de `get_earnings` tratava `data.sum` como valor recebido, mas com data
+  final depois de hoje a fonte soma também pagamentos ainda não feitos.
+- A skill e o comando `resumo-de-dividendos` calculam o recebido e a renda mensal por
+  `data.received`, e não pelo total, que pode incluir pagamentos futuros.
+- `get_earnings` recusa total `NaN` ou infinito (`unexpected_format`), que antes era
+  aceito e guardado em cache.
+
 ## [0.5.0] - 2026-11-25
 
 Primeira versão depois do fechamento da spec 005: leitura de ETFs nacionais, dependências
